@@ -14,7 +14,7 @@ The entries run oldest first. Anything marked *uncommitted* hasn't been committe
 |---|---|---|
 | 2026-11-08 | `19cfc842` | An app holds only the icons it names |
 | 2026-11-09 | `7f8902cc` | Builds as a project reference: `net10.0` only, patched SourceLink |
-| 2026-12-07 | *uncommitted* | An icon is one control that draws itself |
+| 2026-12-07 | `3c2d2ea7` | An icon is one control that draws itself |
 
 ---
 
@@ -67,7 +67,7 @@ calls; a project reference to `IconPacks.Avalonia` brings it.
 
 ## An icon is one control that draws itself
 
-- **Commit:** *uncommitted* (2026-12-07)
+- **Commit:** `3c2d2ea7` (2026-12-07), "Draw an icon in one control, without a template"
 - **Used by:** every icon in Runa; measured on the chat's tool call rows, which show one or more icons each
 - **Tests:** `PackIconControlTests` in Runa's `tests/Runa.Tests`
 
