@@ -14,6 +14,7 @@ The entries run oldest first. Anything marked *uncommitted* hasn't been committe
 |---|---|---|
 | 2026-11-08 | `19cfc842` | An app holds only the icons it names |
 | 2026-11-09 | `7f8902cc` | Builds as a project reference: `net10.0` only, patched SourceLink |
+| 2026-12-07 | *uncommitted* | An icon is one control that draws itself |
 
 ---
 
@@ -63,3 +64,40 @@ calls; a project reference to `IconPacks.Avalonia` brings it.
 **What.** `src/Directory.Build.props` targets `net10.0` alone; `src/Directory.Packages.props` takes SourceLink
 10.0.114, patched and in the band of the installed 10.0.1xx SDK. Core drops its `System.Text.Json` package, which
 `net10.0` has built in (NU1510).
+
+## An icon is one control that draws itself
+
+- **Commit:** *uncommitted* (2026-12-07)
+- **Used by:** every icon in Runa; measured on the chat's tool call rows, which show one or more icons each
+- **Tests:** `PackIconControlTests` in Runa's `tests/Runa.Tests`
+
+**Why.** Upstream's `PackIconControlBase` is a templated control: each icon builds a `Border`, a `Grid`, a `Viewbox`,
+the viewbox's inner container and a `Path`, six controls with their style matching, template bindings and layout, to
+draw one geometry. A chat fold of 150 tool calls built about 1,000 controls for its icons alone. Upstream also called
+`AffectsRender` from the instance constructor, which adds six class-wide `Changed` subscribers per icon ever made and
+never removes them, so every change of `Opacity` anywhere in the app walked a list as long as the number of icons
+created so far.
+
+**What.**
+
+- `PackIconControlBase.axaml` sets no `Template`, and `PackIconControlBase.Render` draws the background, the border
+  and the geometry. The icon is placed as the template placed it, so it lands on the same pixels: the geometry is
+  stretched into its size rounded up to whole pixels, that box is scaled to fit the content area and centred on a
+  whole pixel, and the drawing is clipped to the box, and to the rounded corners when `ClipToBounds` is set.
+- `MeasureOverride` sizes an icon without a `Width` or `Height` as the `Viewbox` and `Border` did: the geometry's box
+  scaled to the room offered, plus the padding and the border.
+- `Flip`, `RotationAngle` and the spin turn the drawing about the centre of the content area. The spin animates a
+  private `SpinAngle` property on the icon itself, as there is no inner grid to rotate.
+- The spin runs only while the icon is in the visual tree, so the global animation clock never holds an icon that
+  isn't shown, and starts again when the icon is attached again, as Avalonia ends the animation on detach. It stops
+  by cancelling the token passed to `RunAsync`. Upstream stopped it by setting `IterationCount` to 0 on an
+  `Animation` it then set back to `Infinite`, which the running instance reads again every frame, so each restart
+  added an endless animation. `SpinAutoReverse` now alternates the spin; upstream ignored it. A change of `Opacity`
+  starts or stops the spin but no longer restarts it.
+- `AffectsRender` is called once, from the static constructor.
+
+**Limits.** An icon has no visual children, so a style that reached into the template (`/template/ Path`) matches
+nothing, and a theme that sets a `Template` gets its visuals drawn over the icon; Runa has neither. An icon scaled by
+a `RenderTransform` differs from the old one by a few antialiased edge pixels, as do the rounded corners of an icon
+with a background or a border. A border with a different thickness on some side has square corners. A spinning icon
+draws itself again every frame, where the old one only turned its inner grid.
